@@ -22,6 +22,10 @@ const dmSans = DM_Sans({
 
 const SITE_URL = 'https://monaconailbar.com'
 
+// Theme is applied on <html> here. Render per request so a partners-app
+// change is not stuck behind the ISR cache.
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata(): Promise<Metadata> {
   const { salon } = await getSalonWithGoogle('monaco-nail-bar')
   const { name, contact, heroImage, website } = salon

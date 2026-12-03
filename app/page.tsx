@@ -16,7 +16,7 @@ import Footer from '@/components/salon/Footer'
 import FloatingActionBar from '@/components/salon/FloatingActionBar'
 import { HolidayNotes, HolidayOffer } from '@/components/salon/ChristmasExtras'
 
-export const revalidate = 300
+export const dynamic = 'force-dynamic'
 
 export default async function Home() {
   const { salon, google } = await getSalonWithGoogle('monaco-nail-bar')
