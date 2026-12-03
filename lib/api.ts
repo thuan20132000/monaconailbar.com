@@ -26,8 +26,9 @@ export const getSalon = cache(async (slug: string): Promise<Salon> => {
   try {
     const res = await fetch(
       `${baseUrl}/api/business-booking/business-info/?business_slug=${slug}`,
-      // Scheduled slides appear and expire on their own, so keep this short.
-      { headers: apiSignatureHeaders('GET'), next: { revalidate: 300 } }
+      // Theme, slides, and hours are edited in the partners app and must show
+      // on the next request. Amplify does not finish background ISR refreshes.
+      { headers: apiSignatureHeaders('GET'), cache: 'no-store' }
     )
 
     if (!res.ok) {
