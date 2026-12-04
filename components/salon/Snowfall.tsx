@@ -22,56 +22,22 @@ const FLAKES = [
 ] as const
 
 const DECOR = [
-  { left: '4%', delay: '0s', duration: '16s', size: 52, drift: '48px', spin: '280deg', sway: '3.4s', kind: 'tree' },
-  { left: '15%', delay: '2.2s', duration: '18s', size: 40, drift: '-36px', spin: '-240deg', sway: '3.6s', kind: 'cane' },
-  { left: '27%', delay: '4.4s', duration: '17s', size: 34, drift: '28px', spin: '200deg', sway: '4s', kind: 'ornament' },
-  { left: '38%', delay: '1s', duration: '19s', size: 46, drift: '-52px', spin: '-300deg', sway: '3.2s', kind: 'tree' },
-  { left: '50%', delay: '3.4s', duration: '15s', size: 32, drift: '32px', spin: '160deg', sway: '3.5s', kind: 'star' },
-  { left: '61%', delay: '5.6s', duration: '18s', size: 42, drift: '-30px', spin: '-180deg', sway: '4.2s', kind: 'cane' },
-  { left: '72%', delay: '0.6s', duration: '17s', size: 48, drift: '40px', spin: '320deg', sway: '3.3s', kind: 'tree' },
-  { left: '83%', delay: '3s', duration: '16s', size: 32, drift: '-24px', spin: '-220deg', sway: '3.8s', kind: 'ornament' },
-  { left: '93%', delay: '6.2s', duration: '20s', size: 28, drift: '20px', spin: '140deg', sway: '4s', kind: 'star' },
-  { left: '22%', delay: '7.4s', duration: '19s', size: 36, drift: '-40px', spin: '-260deg', sway: '3.7s', kind: 'cane' },
+  { left: '6%', delay: '0s', duration: '16s', size: 28, drift: '40px', spin: '200deg', sway: '3.6s', kind: 'star' },
+  { left: '18%', delay: '2.4s', duration: '18s', size: 34, drift: '-32px', spin: '-180deg', sway: '4s', kind: 'ball', color: '#E10600' },
+  { left: '31%', delay: '4.8s', duration: '17s', size: 26, drift: '28px', spin: '160deg', sway: '3.4s', kind: 'star' },
+  { left: '44%', delay: '1.2s', duration: '19s', size: 32, drift: '-44px', spin: '-220deg', sway: '3.8s', kind: 'ball', color: '#D4AF5A' },
+  { left: '57%', delay: '3.6s', duration: '15s', size: 24, drift: '24px', spin: '140deg', sway: '3.5s', kind: 'star' },
+  { left: '70%', delay: '6s', duration: '18s', size: 36, drift: '-28px', spin: '-160deg', sway: '4.2s', kind: 'ball', color: '#1B5E45' },
+  { left: '82%', delay: '2s', duration: '16s', size: 22, drift: '20px', spin: '180deg', sway: '3.3s', kind: 'star' },
+  { left: '93%', delay: '5.2s', duration: '20s', size: 30, drift: '-18px', spin: '-200deg', sway: '3.9s', kind: 'ball', color: '#C5D8E4' },
 ] as const
 
-function Tree() {
-  return (
-    <svg viewBox="0 0 32 40" className="h-full w-full" fill="none">
-      <path d="M16 1 L26 16 H21 L28 28 H4 L11 16 H6 Z" fill="#1B5E45" />
-      <rect x="13" y="28" width="6" height="8" rx="1" fill="#6B3E26" />
-      <path d="M16 0 L14.2 3.4 H17.8 Z" fill="#D4AF5A" />
-      <circle cx="12" cy="18" r="1.6" fill="#9E3B45" />
-      <circle cx="20" cy="23" r="1.6" fill="#D4AF5A" />
-      <circle cx="15" cy="25" r="1.3" fill="#C5D8E4" />
-    </svg>
-  )
-}
-
-function CandyCane() {
-  const d = 'M25 18a9 9 0 0 0-18 0v28'
-  return (
-    <svg viewBox="0 0 36 56" className="h-full w-full">
-      <path d={d} stroke="#7A1020" strokeWidth="15" strokeLinecap="round" fill="none" />
-      <path d={d} stroke="#E10600" strokeWidth="12" strokeLinecap="round" fill="none" />
-      <path
-        d={d}
-        stroke="#fff"
-        strokeWidth="12"
-        strokeLinecap="butt"
-        strokeDasharray="7 7"
-        strokeDashoffset="3"
-        fill="none"
-      />
-    </svg>
-  )
-}
-
-function Ornament() {
+function Ornament({ color }: { color: string }) {
   return (
     <svg viewBox="0 0 24 32" className="h-full w-full">
       <rect x="10" y="1" width="4" height="4" rx="1" fill="#D4AF5A" />
-      <circle cx="12" cy="18" r="9" fill="#9E3B45" />
-      <path d="M7 15a6 6 0 0 1 8-4" stroke="#fff" strokeOpacity="0.5" strokeWidth="1.2" fill="none" />
+      <circle cx="12" cy="18" r="9" fill={color} />
+      <path d="M7 15a6 6 0 0 1 8-4" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.2" fill="none" />
     </svg>
   )
 }
@@ -84,10 +50,8 @@ function Star() {
   )
 }
 
-function Decor({ kind }: { kind: (typeof DECOR)[number]['kind'] }) {
-  if (kind === 'tree') return <Tree />
-  if (kind === 'cane') return <CandyCane />
-  if (kind === 'ornament') return <Ornament />
+function Decor({ piece }: { piece: (typeof DECOR)[number] }) {
+  if (piece.kind === 'ball') return <Ornament color={piece.color} />
   return <Star />
 }
 
@@ -118,7 +82,7 @@ export default function Snowfall({ theme }: { theme: SeasonTheme }) {
           style={{
             left: piece.left,
             width: piece.size,
-            height: piece.size * (piece.kind === 'cane' ? 1.5 : 1.15),
+            height: piece.size * (piece.kind === 'ball' ? 1.3 : 1),
             filter: 'drop-shadow(0 2px 2px rgb(12 36 28 / 0.35))',
             animationDuration: piece.duration,
             animationDelay: piece.delay,
@@ -127,7 +91,7 @@ export default function Snowfall({ theme }: { theme: SeasonTheme }) {
           }}
         >
           <span className="leaf-sway block h-full w-full" style={{ animationDuration: piece.sway }}>
-            <Decor kind={piece.kind} />
+            <Decor piece={piece} />
           </span>
         </span>
       ))}
