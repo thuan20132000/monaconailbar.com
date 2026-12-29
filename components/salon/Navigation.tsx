@@ -9,7 +9,7 @@ interface Props {
   name: string
   bookingUrl: string
   showGiftCards?: boolean
-  /** In-page anchors for sections the salon has turned off. */
+  /** Links to hide: sections the salon has turned off, or a menu that isn't uploaded. */
   hiddenHrefs?: string[]
   theme: SeasonTheme
 }

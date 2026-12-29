@@ -9,13 +9,12 @@ export interface SalonHours {
   closes?: string
 }
 
-export interface SalonService {
-  id: string
+/** One card on the home page. */
+export interface SalonServiceCategory {
+  id: number
   name: string
   description: string
-  startingPrice: number
-  image: string
-  category?: string
+  image?: string
 }
 
 export interface SalonPhoto {
@@ -31,6 +30,7 @@ export interface SalonAddress {
   country: string
 }
 
+/** Text is '' when the salon hasn't set it. */
 export interface SalonContact {
   phone: string
   email: string
@@ -40,19 +40,6 @@ export interface SalonContact {
   facebook?: string
   tiktok?: string
   googleReviewUrl?: string
-}
-
-export interface SalonColors {
-  primary: string
-  accent: string
-  background: string
-}
-
-export interface SalonStats {
-  clients?: number
-  yearsOpen?: number
-  rating?: number
-  reviewCount?: number
 }
 
 export interface SalonReview {
@@ -80,6 +67,20 @@ export interface SalonGiftCardDesign {
 export interface SalonGiftCardTheme {
   name: string
   designs: SalonGiftCardDesign[]
+}
+
+export interface SalonMenuPage {
+  id: number
+  url: string
+  width: number
+  height: number
+}
+
+/** The salon's own menu, uploaded as pictures in the partners app. */
+export interface SalonMenu {
+  id: number
+  title: string
+  pages: SalonMenuPage[]
 }
 
 export interface SalonWebsiteSlide {
@@ -119,18 +120,15 @@ export interface Salon {
   slug: string
   name: string
   logo?: string
-  tagline: string
   description: string
   contact: SalonContact
   hours: SalonHours[]
-  services: SalonService[]
+  services: SalonServiceCategory[]
   photos: SalonPhoto[]
-  heroImage: string
-  colors?: SalonColors
+  menus: SalonMenu[]
+  heroImage?: string
   bookingUrl: string
-  bookingWidgetId: string
   firstVisitOffer?: string
-  stats?: SalonStats
   /** Sellable themes from the public catalog. Absent when gift cards are unavailable. */
   giftCards?: SalonGiftCardTheme[]
   /** Absolute URL of the booking site's gift card purchase page. */

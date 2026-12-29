@@ -124,6 +124,18 @@ export interface PublicWebsiteSettings {
   updated_at: string
 }
 
+/** A menu the salon uploaded as pictures. Only visible menus with pages are sent, in order. */
+export interface PublicMenu {
+  id: number
+  title: string
+  pages: {
+    id: number
+    image: string
+    width: number | null
+    height: number | null
+  }[]
+}
+
 export interface BusinessInfo {
   id: string
   name: string
@@ -148,10 +160,14 @@ export interface BusinessInfo {
   active_banner?: BusinessBanner | null
   gallery_images: BusinessGalleryImage[]
   website_settings?: PublicWebsiteSettings | null
+  menus?: PublicMenu[]
 }
 
-export interface BusinessInfoResponse {
-  results?: BusinessInfo
-  success?: boolean
-  status_code?: number
+/** GET /api/business-booking/categories-services/ — active and bookable online, in order. */
+export interface ServiceCategory {
+  id: number
+  name: string
+  description: string | null
+  image: string | null
+  services: { id: number; name: string; image: string | null }[]
 }

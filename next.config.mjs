@@ -1,19 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Old menu pages: keep links and search results working.
+  async redirects() {
+    return ['/menu/services', '/menu/drinks'].map(source => ({
+      source,
+      destination: '/menu',
+      permanent: true,
+    }))
+  },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'i.pinimg.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'i.etsystatic.com',
-      },
       {
         protocol: 'https',
         hostname: '**.amazonaws.com',

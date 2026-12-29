@@ -8,7 +8,7 @@ Do not invent a new stack. Do not rename the view-model types. Do not put API fi
 
 ## Business brief
 
-Fill every field before coding. If a field is unknown, leave the static fallback honest and short. Do not copy Monaco Nail Bar copy.
+Fill every field before coding. Salon details come from the API, so check they are filled in the partners app. Do not copy Monaco Nail Bar copy.
 
 - Business name:
 - Slug (Bookngon `business_slug`, used in the API and booking URL):
@@ -32,7 +32,7 @@ Fill every field before coding. If a field is unknown, leave the static fallback
 - Trust-strip labels (3 short phrases; the live offer and gift-card labels stay dynamic):
 - Footer one-line brand blurb:
 - Local SEO keywords (8–15, include "{service} {city}"):
-- Menu pages: yes/no. If yes, image paths for `/menu/services` and `/menu/drinks`.
+- Menu page: yes/no. The salon uploads its menu photos in the partners app (Business → Menu pictures); no image files in this repo.
 - Seasonal campaign copy: none, unless this brief explicitly asks for winter/holiday extras.
 - Google review snapshot: rating, review count, 3–6 reviews (author, rating, text, relative time). If none are provided, hide the reviews section.
 
@@ -53,7 +53,7 @@ API_KEY=
 API_SIGNATURE_SECRET=
 ```
 
-Unsigned requests (missing `API_KEY` or `API_SIGNATURE_SECRET`) must still render the static fallback. Do not crash.
+Unsigned requests (missing `API_KEY` or `API_SIGNATURE_SECRET`) are refused by the API, and the site shows its error page.
 
 ## Data flow
 
@@ -71,26 +71,26 @@ Sign every `/api/` request when both keys exist:
 - `X-TIMESTAMP`: unix seconds
 - `X-SIGNATURE`: HMAC-SHA256 hex of `${METHOD}|${timestamp}` using `API_SIGNATURE_SECRET`
 
-The body is `{ results, success, status_code }`. Missing base URL, non-2xx, missing `results`, or a throw: log and return the static salon whole.
+The body is `{ results, success, status_code }`. Missing base URL, non-2xx, missing `results`, or a throw: log a `Salon API:` line and return null. Pages throw and `app/error.tsx` shows.
 
-`mapBusinessToSalon` layers API data on top of `getStaticSalonData()`. The API owns contact, hours, gallery, banner, booking link, logo, name, description, and `website_settings`. Static data owns the service menu, tagline, stats, `bookingWidgetId`, and the social URLs used while the site is unpublished.
+`mapBusinessToSalon` builds the salon from the API only. There is no static salon data: a blank field is hidden. Services are the categories from `categories-services`.
 
 Rules that must stay true:
 
-- `firstVisitOffer` comes only from `active_banner` when it is active, visible, and inside `start_at` / `end_at`. A hidden or expired banner means no offer. Do not fall back to the static promo string.
-- `website_settings: null` means unpublished. Set `salon.website` to `undefined` and `theme` to `"default"`. That is success. Render no hero, show every section, and keep the static social URLs.
-- Once published, `instagram_url` / `facebook_url` / `tiktok_url` replace the static socials. A null URL hides that icon. These fields are full URLs.
+- `firstVisitOffer` comes only from `active_banner` when it is active, visible, and inside `start_at` / `end_at`. A hidden or expired banner means no offer.
+- `website_settings: null` means unpublished. Set `salon.website` to `undefined` and `theme` to `"default"`. That is success. Render no hero, show every section, and show no social links.
+- Once published, `instagram_url` / `facebook_url` / `tiktok_url` are the social links. A null URL hides that icon. These fields are full URLs.
 - Slides arrive pre-filtered and sorted. Do not filter them by date on the client.
 - `about_body` and `policies_body` are untrusted Markdown. Render them only through `SafeMarkdown`. Hide About and Policies when the body is empty. `policies_body` is website copy. It is separate from `online_booking.policy`.
 - `website_url` drives canonical and `og:url`. Published with a null `website_url`: omit both. Unpublished: use the hardcoded site URL.
-- Gallery: keep active images, sort by `sort_order` then `id`. Fall back to static photos when the API list is empty.
-- Hours: fall back to static hours when the API list is empty. Keep 24-hour `opens` / `closes` for JSON-LD.
+- Gallery: keep active images, sort by `sort_order` then `id`. Hide the section when there are none.
+- Hours: hide the section when the API list is empty. Keep 24-hour `opens` / `closes` for JSON-LD.
 - Phone display format for a 10-digit NANP number: `(705) 905-6789`.
-- Booking URL: `online_booking.shareable_link`, then `website`, then the static URL.
+- Booking URL: `online_booking.shareable_link`, then `DEFAULT_BOOKING_URL` from `lib/site.ts`.
 
 Gift cards: `GET /api/gift-card-catalog/?business_id={id}` with `revalidate: 3600`. HTTP 404 or an empty catalog hides the section. Purchase URL is `{bookingOrigin}/{slug}/gifts`.
 
-Google reviews: `lib/google-reviews.ts` is a static snapshot. Do not call the Places API. `getSalonWithGoogle` merges `rating` and `reviewCount` into `salon.stats`.
+Google reviews: `lib/google-reviews.ts` is a static snapshot. Do not call the Places API. Return null when there are no real reviews to show.
 
 Components receive the `Salon` view model only. Keep wire types in `types/business.ts`, `types/gallery.ts`, `types/gift-card.ts`, and `types/payment.ts`.
 
@@ -142,11 +142,11 @@ Holiday offer, holiday notes, and a soft-opening modal are Monaco campaigns. Inc
 ## Routes
 
 - `/` home
-- `/menu`, `/menu/services`, `/menu/drinks` only if the brief includes menus
+- `/menu` only if the brief includes a menu
 - `app/sitemap.ts` and `app/robots.ts` use the new site URL
 - `app/layout.tsx` owns `generateMetadata` and the schema.org JSON-LD (`BeautySalon`, or the type in the brief)
 
-Menu pages, if included, are image scans in `public/`, wrapped in `MenuShell`. Replace alt text, titles, and the address line.
+The menu page, if included, shows `salon.menus` from the API with `MenuViewer`. Links to it hide themselves when the salon has no menus. Drop the `/menu/services` and `/menu/drinks` redirects in `next.config.mjs`: they are only for Monaco's old pages.
 
 ## SEO
 
@@ -158,13 +158,13 @@ Published title and description come from `website.seo` (`seo_title` clipped to 
 
 Also set Open Graph, Twitter `summary_large_image`, robots index/follow, local `business:contact_data:*` tags, keywords from the brief, and the canonical rules above.
 
-JSON-LD includes name, description, url, telephone, email, image, price range, currency, address, opening hours, aggregate rating from stats, `sameAs` from socials and the Google review URL, `hasMap`, and a `ReserveAction` pointing at `bookingUrl`. Use API `opens` and `closes` when present. Parse display strings only for static hours. Put real coordinates in `geo`, or leave `geo` out.
+JSON-LD includes name, description, url, telephone, email, image, price range, currency, address, opening hours, aggregate rating from Google reviews, `sameAs` from socials and the Google review URL, `hasMap`, and a `ReserveAction` pointing at `bookingUrl`. Use API `opens` and `closes`. Put real coordinates in `geo`, or leave `geo` out.
 
 ## Copy that is hardcoded and must be rewritten
 
 These strings do not come from the API. Search the new repo for the old business name, city, domain, and slug before you finish.
 
-- `getStaticSalonData()` in `lib/api.ts`
+- `SITE_URL`, `SITE_NAME` and the default `SALON_SLUG` in `lib/site.ts`
 - `lib/google-reviews.ts`
 - `app/layout.tsx` keywords, `SITE_URL`, schema amenities, and coordinates
 - `app/sitemap.ts`, `app/robots.ts`
@@ -192,10 +192,10 @@ Service card images may stay as remote URLs. Add their hostnames to `images.remo
 ## Definition of done
 
 1. `npm run lint` and `npm run build` succeed.
-2. With the API env unset, the page renders the new static business. No Monaco name, Barrie address, `monaconailbar.com`, or `monaco-nail-bar` remains.
-3. With a valid API response, contact, hours, gallery, booking link, and published website content replace the static fields. Services still come from static data.
+2. With the API env unset, the error page shows with a working Book button. No Monaco name, Barrie address, `monaconailbar.com`, or `monaco-nail-bar` remains.
+3. With a valid API response, contact, hours, gallery, services, menus, booking link, and published website content all match the partners app.
 4. Unpublished `website_settings: null` shows no hero and shows services, gallery, reviews, and hours.
-5. An expired banner does not show the static promo.
+5. An expired banner shows no offer.
 6. Empty about and policies bodies render nothing.
 7. Gift-card 404 hides gift cards in the nav, trust strip, booking badges, and page.
 8. Canonical is the site URL when unpublished, the published `website_url` when set, and omitted when published with a null URL.

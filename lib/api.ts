@@ -3,97 +3,93 @@ import { cache } from 'react'
 import type {
   Salon,
   SalonGiftCardTheme,
-  SalonGoogleReviews,
   SalonHours,
+  SalonMenu,
   SalonPhoto,
+  SalonServiceCategory,
   SalonWebsite,
 } from '@/types/salon'
 import type {
   BusinessBanner,
   BusinessInfo,
-  BusinessInfoResponse,
+  PublicMenu,
   PublicWebsiteSettings,
+  ServiceCategory,
 } from '@/types/business'
 import type { GiftCardCatalogResponse, GiftCardCatalogTheme } from '@/types/gift-card'
-import { getGoogleReviews } from '@/lib/google-reviews'
+import { DEFAULT_BOOKING_URL, SALON_SLUG } from '@/lib/site'
 import { resolveTheme } from '@/lib/theme'
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
 
-export const getSalon = cache(async (slug: string): Promise<Salon> => {
-  if (!baseUrl) return getStaticSalonData(slug)
+/**
+ * The salon, from the backend. Null when it can't be loaded; the reason is logged.
+ * There is no static copy to fall back to: it hid errors and showed old details.
+ */
+export const getSalon = cache(async (): Promise<Salon | null> => {
+  // Theme, slides, hours and menus are edited in the partners app and must show on the
+  // next request. Amplify does not finish background ISR refreshes.
+  const info = await fetchApi<BusinessInfo>(
+    `/api/business-booking/business-info/?business_slug=${encodeURIComponent(SALON_SLUG)}`,
+    { cache: 'no-store' }
+  )
+  if (!info) return null
 
-  try {
-    const res = await fetch(
-      `${baseUrl}/api/business-booking/business-info/?business_slug=${slug}`,
-      // Theme, slides, and hours are edited in the partners app and must show
-      // on the next request. Amplify does not finish background ISR refreshes.
-      { headers: apiSignatureHeaders('GET'), cache: 'no-store' }
-    )
+  const [categories, giftCards] = await Promise.all([
+    fetchApi<ServiceCategory[]>(
+      `/api/business-booking/categories-services/?business_id=${info.id}`,
+      { cache: 'no-store' }
+    ),
+    getGiftCardThemes(info.id),
+  ])
 
-    if (!res.ok) {
-      console.error('getSalon:: API responded', res.status)
-      return getStaticSalonData(slug)
-    }
-
-    // The endpoint wraps the business record as { results, success, status_code }.
-    const data = (await res.json()) as BusinessInfoResponse
-    if (!data.results) {
-      console.error('getSalon:: response missing results envelope')
-      return getStaticSalonData(slug)
-    }
-
-    const salon = mapBusinessToSalon(slug, data.results)
-    const giftCards = await getGiftCardThemes(data.results.id)
-    if (!giftCards?.length) return salon
-
-    return {
-      ...salon,
-      giftCards,
-      giftCardUrl: giftCardPageUrl(salon.bookingUrl, salon.slug),
-    }
-  } catch (error) {
-    console.error('getSalon:: fetch failed', error)
-    return getStaticSalonData(slug)
-  }
+  const salon = mapBusinessToSalon(info, categories ?? [])
+  if (!giftCards?.length) return salon
+  return { ...salon, giftCards, giftCardUrl: giftCardPageUrl(salon.bookingUrl, salon.slug) }
 })
 
-export async function getSalonWithGoogle(slug: string): Promise<{
-  salon: Salon
-  google: SalonGoogleReviews | null
-}> {
-  const [salon, google] = await Promise.all([getSalon(slug), getGoogleReviews()])
-  if (!google) return { salon, google: null }
-
-  return {
-    salon: {
-      ...salon,
-      stats: {
-        ...salon.stats,
-        rating: google.rating,
-        reviewCount: google.reviewCount,
-      },
-    },
-    google,
+/** A signed GET. Returns `results`, or null after logging what went wrong. */
+async function fetchApi<T>(path: string, init: RequestInit): Promise<T | null> {
+  if (!baseUrl) {
+    console.error('Salon API: NEXT_PUBLIC_API_BASE_URL is not set')
+    return null
+  }
+  try {
+    const res = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: apiSignatureHeaders('GET'),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const body = await res.text()
+    if (!res.ok) {
+      console.error(`Salon API: ${path} responded ${res.status}`, body.slice(0, 300))
+      return null
+    }
+    // Every endpoint wraps its data as { results, success, status_code }.
+    const { results } = JSON.parse(body) as { results?: T }
+    if (!results) console.error(`Salon API: ${path} has no results`)
+    return results ?? null
+  } catch (error) {
+    console.error(`Salon API: ${path} failed`, error)
+    return null
   }
 }
 
 // ---------------------------------------------------------------------------
 // API → view model
-//
-// The business-info endpoint owns contact, hours, gallery, banner and booking
-// link. It has no service menu, tagline, socials or stats, so we layer the API
-// values over the curated static record rather than building from scratch.
 // ---------------------------------------------------------------------------
-function mapBusinessToSalon(slug: string, api: BusinessInfo): Salon {
-  const base = getStaticSalonData(slug)
+function mapBusinessToSalon(api: BusinessInfo, categories: ServiceCategory[]): Salon {
+  const name = api.name.trim()
+  const description = api.description?.trim() ?? ''
+  const settings = api.website_settings
+  const logo = api.logo ?? undefined
 
   const photos = (api.gallery_images ?? [])
     .filter(g => g.is_active && g.media_type === 'image' && Boolean(g.image))
     .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
     .map<SalonPhoto>(g => ({
       url: g.image as string,
-      alt: g.alt_text ?? `${base.name} — gallery photo`,
+      alt: g.alt_text ?? `${name} — gallery photo`,
     }))
 
   const hours = (api.operating_hours ?? []).map<SalonHours>(h => {
@@ -107,45 +103,63 @@ function mapBusinessToSalon(slug: string, api: BusinessInfo): Salon {
     }
   })
 
-  const description = api.description?.trim() || base.description
-  const name = api.name?.trim() || base.name
-  const settings = api.website_settings
-  const logo = api.logo ?? undefined
-
   return {
-    ...base,
+    slug: api.online_booking?.slug ?? SALON_SLUG,
     name,
     logo,
-    slug: api.online_booking?.slug ?? base.slug,
     description,
     website: settings ? mapWebsite(settings, name, description, logo) : undefined,
     theme: settings ? resolveTheme(settings.theme) : 'default',
     contact: {
-      ...base.contact,
-      // Once published, the partners app owns the socials — a null URL means "hide".
-      ...(settings && {
-        instagram: settings.instagram_url ?? undefined,
-        facebook: settings.facebook_url ?? undefined,
-        tiktok: settings.tiktok_url ?? undefined,
-      }),
-      phone: formatPhone(api.phone_number) || base.contact.phone,
-      email: api.email?.trim() || base.contact.email,
+      // Set with the website content, so they show once it is published.
+      instagram: settings?.instagram_url ?? undefined,
+      facebook: settings?.facebook_url ?? undefined,
+      tiktok: settings?.tiktok_url ?? undefined,
+      phone: formatPhone(api.phone_number),
+      email: api.email?.trim() ?? '',
       address: {
-        street: api.address ? api.address.split(',')[0].trim() : base.contact.address.street,
-        city: api.city ?? base.contact.address.city,
-        province: normalizeProvince(api.state_province) ?? base.contact.address.province,
-        postalCode: api.postal_code ?? base.contact.address.postalCode,
-        country: normalizeCountry(api.country) ?? base.contact.address.country,
+        street: api.address?.split(',')[0].trim() ?? '',
+        city: api.city?.trim() ?? '',
+        province: normalizeProvince(api.state_province) ?? '',
+        postalCode: api.postal_code?.trim() ?? '',
+        country: normalizeCountry(api.country) ?? '',
       },
       googleReviewUrl: api.google_review_url ?? undefined,
     },
-    hours: hours.length > 0 ? hours : base.hours,
-    photos: photos.length > 0 ? photos : base.photos,
-    heroImage: photos[0]?.url ?? api.logo ?? base.heroImage,
-    bookingUrl: api.online_booking?.shareable_link ?? api.website ?? base.bookingUrl,
-    // A hidden or expired banner means "no offer" — don't fall back to the
-    // static promo string, or the site advertises something the salon retired.
+    hours,
+    services: categories.filter(category => category.services.length > 0).map(mapCategory),
+    photos,
+    menus: (api.menus ?? []).map(mapMenu),
+    heroImage: photos[0]?.url ?? logo,
+    bookingUrl: api.online_booking?.shareable_link || DEFAULT_BOOKING_URL,
     firstVisitOffer: getActiveBannerMessage(api.active_banner),
+  }
+}
+
+/** The home page shows one card per category; the full list is on the booking site. */
+function mapCategory(category: ServiceCategory): SalonServiceCategory {
+  const names = category.services.map(service => service.name)
+  const more = names.length - 3
+  return {
+    id: category.id,
+    name: category.name,
+    description:
+      category.description?.trim() ||
+      names.slice(0, 3).join(', ') + (more > 0 ? ` and ${more} more` : ''),
+    image: category.image ?? category.services.find(service => service.image)?.image ?? undefined,
+  }
+}
+
+function mapMenu(menu: PublicMenu): SalonMenu {
+  return {
+    id: menu.id,
+    title: menu.title,
+    pages: menu.pages.map(page => ({
+      id: page.id,
+      url: page.image,
+      width: page.width ?? 900,
+      height: page.height ?? 1200,
+    })),
   }
 }
 
@@ -197,7 +211,7 @@ function mapWebsite(
   }
 }
 
-function clip(text: string, max: number): string {
+export function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`
 }
 
@@ -341,130 +355,4 @@ function normalizeCountry(raw: string | null): string | undefined {
   const value = raw?.trim()
   if (!value) return undefined
   return COUNTRY_CODES[value.toLowerCase()] ?? value
-}
-
-// ---------------------------------------------------------------------------
-// Static fallback — used when the API is unreachable, and as the base layer for
-// fields the business-info endpoint does not expose (services, tagline, socials,
-// stats, bookingWidgetId).
-// ---------------------------------------------------------------------------
-function getStaticSalonData(_slug: string): Salon {
-  return {
-    slug: process.env.NEXT_PUBLIC_SALON_SLUG || 'test-2',
-    name: 'Monaco Nail Bar',
-    tagline: "Barrie's Top Destination for Luxury Nails & Spa",
-    description:
-      "Monaco Nail Bar is Barrie's top destination for luxury nails and spa. Experience precision nail artistry — BIAB, Gel, Extensions & Nail Art — paired with our signature Cocktail & Mocktail experience. Our 5-star service blends expert technique with a warm, boutique atmosphere. Book your self-care moment now.",
-    contact: {
-      phone: '(705) 905-6789',
-      email: 'monaconailbar@gmail.com',
-      address: {
-        street: 'E2 - 31 Commerce Park Dr',
-        city: 'Barrie',
-        province: 'ON',
-        postalCode: 'L4N 8A4',
-        country: 'CA',
-      },
-      instagram: 'https://instagram.com/monaconailbarbarrie',
-      facebook: 'https://facebook.com/monaconailbar',
-      tiktok: 'https://tiktok.com/@monaconailbarbarrie',
-    },
-    hours: [
-      { day: 'Monday', hours: '9:00 AM – 7:00 PM' },
-      { day: 'Tuesday', hours: '9:00 AM – 7:00 PM' },
-      { day: 'Wednesday', hours: '9:00 AM – 7:00 PM' },
-      { day: 'Thursday', hours: '9:00 AM – 7:00 PM' },
-      { day: 'Friday', hours: '9:00 AM – 7:00 PM' },
-      { day: 'Saturday', hours: '9:00 AM – 6:00 PM' },
-      { day: 'Sunday', hours: '10:00 AM – 5:00 PM' },
-    ],
-    services: [
-      {
-        id: 'classic-manicure',
-        name: 'Classic Manicure',
-        description: 'Shape, buff, cuticle care, and a flawless polish finish.',
-        startingPrice: 35,
-        image:
-          'https://i.pinimg.com/736x/05/c4/63/05c4637a6cf51dd5a56ad48dbe324c29.jpg',
-      },
-      {
-        id: 'gel-manicure',
-        name: 'Gel Manicure',
-        description: 'Long-lasting gel colour with a mirror-shine finish that holds for weeks.',
-        startingPrice: 55,
-        image:
-          'https://i.pinimg.com/736x/e9/2b/7a/e92b7a50092c920b538fd87d4c35c5f7.jpg',
-      },
-      {
-        id: 'luxury-pedicure',
-        name: 'Luxury Pedicure',
-        description: 'Soak, scrub, extended massage, and polish for total relaxation.',
-        startingPrice: 65,
-        image:
-          'https://i.pinimg.com/1200x/a6/57/c5/a657c5587cad07a39fcf7feee94a3fc4.jpg',
-      },
-      {
-        id: 'nail-art',
-        name: 'Nail Art',
-        description: 'Custom designs from minimalist to bold — your vision, our craft.',
-        startingPrice: 75,
-        image:
-          'https://i.pinimg.com/736x/05/c4/63/05c4637a6cf51dd5a56ad48dbe324c29.jpg',
-      },
-      {
-        id: 'acrylic-extensions',
-        name: 'Acrylic Extensions',
-        description: 'Full sets and fills for strong, sculpted nails that last.',
-        startingPrice: 90,
-        image:
-          'https://i.pinimg.com/736x/e9/2b/7a/e92b7a50092c920b538fd87d4c35c5f7.jpg',
-      },
-      {
-        id: 'spa-pedicure',
-        name: 'Spa Pedicure',
-        description: 'Our signature spa treatment with hot stone massage and paraffin wrap.',
-        startingPrice: 95,
-        image:
-          'https://i.pinimg.com/1200x/a6/57/c5/a657c5587cad07a39fcf7feee94a3fc4.jpg',
-      },
-    ],
-    photos: [
-      {
-        url: 'https://i.pinimg.com/736x/e9/2b/7a/e92b7a50092c920b538fd87d4c35c5f7.jpg',
-        alt: 'Intricate nail art design',
-      },
-      {
-        url: 'https://i.etsystatic.com/54106546/r/il/6c3bc0/6487079503/il_1140xN.6487079503_i9lb.jpg',
-        alt: 'Luxury pedicure treatment',
-      },
-      {
-        url: 'https://i.pinimg.com/736x/76/41/38/764138e4d945c725150da1a7eb0cf9cd.jpg',
-        alt: 'Gel nail manicure',
-      },
-      {
-        url: 'https://i.pinimg.com/736x/8c/d1/e4/8cd1e4ab7a54c494e4f7ae8697473cf3.jpg',
-        alt: 'Acrylic nail extensions',
-      },
-      {
-        url: 'https://i.pinimg.com/736x/73/28/10/732810e26408494ed42330c7b2220541.jpg',
-        alt: 'Classic nail polish finish',
-      },
-      {
-        url: 'https://i.pinimg.com/1200x/a6/57/c5/a657c5587cad07a39fcf7feee94a3fc4.jpg',
-        alt: 'Spa pedicure in progress',
-      },
-    ],
-    heroImage:
-      'https://i.pinimg.com/1200x/a6/57/c5/a657c5587cad07a39fcf7feee94a3fc4.jpg',
-    bookingUrl: 'https://book.bookngon.com/monaco-nail-bar',
-    bookingWidgetId: 'monaco-nail-bar',
-    firstVisitOffer: '15% Off Your First Visit',
-    stats: {
-      clients: 4000,
-      yearsOpen: 5,
-      rating: 4.9,
-      reviewCount: 400,
-    },
-    theme: 'default',
-  }
 }

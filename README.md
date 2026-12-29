@@ -33,7 +33,7 @@ Create a `.env.local` file in the project root:
 
 ```env
 # Optional — connect to the live Bookngon API.
-# If unset, the app falls back to hardcoded static data.
+# Required, with NEXT_PUBLIC_SALON_SLUG and the API keys. See .env.example.
 NEXT_PUBLIC_API_BASE_URL=https://api.bookngon.com
 ```
 
@@ -66,7 +66,7 @@ components/salon/
   FloatingBookButton.tsx      # Fixed mobile-only CTA (client)
 
 lib/
-  api.ts                      # getSalon(slug) — API fetch with static fallback
+  api.ts                      # getSalon() — loads the salon from the API
 
 types/
   salon.ts                    # Salon, SalonService, SalonPhoto, SalonHours, SalonContact
@@ -74,7 +74,7 @@ types/
 
 ## Data Flow
 
-`lib/api.ts → getSalon(slug)` first attempts `API_BASE_URL/api/salons/:slug`. If the env var is not set or the request fails, it returns hardcoded static data. `generateStaticParams` pre-renders `monaco-nail-bar` at build time; `revalidate = 3600` keeps pages fresh via ISR.
+`lib/api.ts → getSalon()` loads the salon named by `NEXT_PUBLIC_SALON_SLUG` from the Bookngon API on every request. There is no static copy: if the API can't give it, the server logs a `Salon API:` line and the site shows `app/error.tsx` with a Book button.
 
 ## Design Tokens
 
@@ -90,6 +90,6 @@ types/
 
 ## Before Going Live
 
-- Replace all placeholder values in `lib/api.ts → getStaticSalonData()` (phone, email, address, social handles, booking URL, services, hours) **or** wire up `API_BASE_URL` to the live API.
+- Set `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SALON_SLUG`, `API_KEY` and `API_SIGNATURE_SECRET`. The slug must exist in that API's database.
 - Verify OG images and canonical URLs in `app/salons/[slug]/layout.tsx`.
 - Update the `BeautySalon` JSON-LD schema with real business details.

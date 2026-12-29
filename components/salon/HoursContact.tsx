@@ -128,25 +128,29 @@ export default function HoursContact({ salon, showHours = true }: Props) {
                 </div>
               </li>
 
-              <li className="flex gap-4 items-center">
-                <span className="text-white/70 text-lg flex-shrink-0">☏</span>
-                <a
-                  href={`tel:${contact.phone}`}
-                  className="font-medium hover:text-white/80 transition-colors"
-                >
-                  {contact.phone}
-                </a>
-              </li>
+              {contact.phone && (
+                <li className="flex gap-4 items-center">
+                  <span className="text-white/70 text-lg flex-shrink-0">☏</span>
+                  <a
+                    href={`tel:${contact.phone}`}
+                    className="font-medium hover:text-white/80 transition-colors"
+                  >
+                    {contact.phone}
+                  </a>
+                </li>
+              )}
 
-              <li className="flex gap-4 items-center">
-                <span className="text-white/70 text-lg flex-shrink-0">✉</span>
-                <a
-                  href={`mailto:${contact.email}`}
-                  className="font-medium hover:text-white/80 transition-colors"
-                >
-                  {contact.email}
-                </a>
-              </li>
+              {contact.email && (
+                <li className="flex gap-4 items-center">
+                  <span className="text-white/70 text-lg flex-shrink-0">✉</span>
+                  <a
+                    href={`mailto:${contact.email}`}
+                    className="font-medium hover:text-white/80 transition-colors"
+                  >
+                    {contact.email}
+                  </a>
+                </li>
+              )}
             </ul>
 
             {(contact.instagram || contact.facebook || contact.tiktok) && (
