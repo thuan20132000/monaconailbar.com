@@ -1,4 +1,5 @@
-import { getSalonWithGoogle } from '@/lib/api'
+import { getSalon } from '@/lib/api'
+import { getGoogleReviews } from '@/lib/google-reviews'
 import SalonContactBanner from '@/components/salon/SalonContactBanner'
 import Navigation from '@/components/salon/Navigation'
 import HeroSection from '@/components/salon/HeroSection'
@@ -17,22 +18,23 @@ import FloatingActionBar from '@/components/salon/FloatingActionBar'
 import { HolidayNotes, HolidayOffer } from '@/components/salon/ChristmasExtras'
 
 export const dynamic = 'force-dynamic'
-
 export default async function Home() {
-  const { salon, google } = await getSalonWithGoogle('monaco-nail-bar')
+  const [salon, google] = await Promise.all([getSalon(), getGoogleReviews()])
+  if (!salon) throw new Error('The salon could not be loaded. See the "Salon API" log line above.')
   const { website } = salon
 
   // Unpublished (website === undefined) means every section shows, as before.
   const show = {
-    services: website?.sections.services ?? true,
-    gallery: website?.sections.gallery ?? true,
+    services: (website?.sections.services ?? true) && salon.services.length > 0,
+    gallery: (website?.sections.gallery ?? true) && salon.photos.length > 0,
     reviews: (website?.sections.reviews ?? true) && Boolean(google),
-    hours: website?.sections.hours ?? true,
+    hours: (website?.sections.hours ?? true) && salon.hours.length > 0,
   }
   const hiddenHrefs = [
     !show.services && '#services',
     !show.gallery && '#gallery',
     !show.hours && '#hours',
+    salon.menus.length === 0 && '/menu',
   ].filter(Boolean) as string[]
 
   return (
@@ -68,6 +70,7 @@ export default async function Home() {
         />
         <BookingCTA
           salonName={salon.name}
+          bookingUrl={salon.bookingUrl}
           giftCardsAvailable={Boolean(salon.giftCards?.length)}
           theme={salon.theme}
         />
@@ -78,8 +81,8 @@ export default async function Home() {
           <ServicesGrid
             services={salon.services}
             bookingUrl={salon.bookingUrl}
-            bookingWidgetId={salon.bookingWidgetId}
             theme={salon.theme}
+            hasMenu={salon.menus.length > 0}
           />
         )}
 
@@ -95,7 +98,11 @@ export default async function Home() {
       </main>
 
       <Footer salon={salon} hiddenHrefs={hiddenHrefs} />
-      <FloatingActionBar bookingUrl={salon.bookingUrl} phone={salon.contact.phone} />
+      <FloatingActionBar
+        bookingUrl={salon.bookingUrl}
+        phone={salon.contact.phone}
+        hasMenu={salon.menus.length > 0}
+      />
     </div>
   )
 }

@@ -1,6 +1,5 @@
 import type { MetadataRoute } from 'next'
-
-const SITE_URL = 'https://monaconailbar.com'
+import { SITE_URL } from '@/lib/site'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -38,19 +37,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${SITE_URL}/menu`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
-      priority: 0.7,
-    },
-    {
-      url: `${SITE_URL}/menu/services`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
       priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/menu/drinks`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.7,
     },
   ]
 }

@@ -2,13 +2,14 @@ import type { SeasonTheme } from '@/lib/theme'
 
 interface Props {
   salonName: string
+  bookingUrl: string
   giftCardsAvailable?: boolean
   theme: SeasonTheme
 }
 
 const BADGES = ['Walk-ins Welcome', 'No Phone Call Needed']
 
-export default function BookingCTA({ salonName, giftCardsAvailable, theme }: Props) {
+export default function BookingCTA({ salonName, bookingUrl, giftCardsAvailable, theme }: Props) {
   const badges = giftCardsAvailable ? ['Gift Cards Available', ...BADGES] : BADGES
   return (
     <section id="booking" className="bg-cream lg:py-28 scroll-mt-20">
@@ -22,7 +23,7 @@ export default function BookingCTA({ salonName, giftCardsAvailable, theme }: Pro
         </h2>
         <div className="bg-white rounded-3xl shadow-xl shadow-mauve/10 overflow-hidden w-full max-w-4xl mx-auto h-[850px] border border-charcoal/5 relative mb-10">
           <iframe
-            src="https://book.bookngon.com/monaco-nail-bar/booking"
+            src={`${bookingUrl.replace(/\/$/, '')}/booking`}
             className="w-full h-full border-none absolute top-0 left-0"
             title={`Book an appointment at ${salonName}`}
             loading="lazy"

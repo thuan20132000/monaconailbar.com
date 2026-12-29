@@ -24,28 +24,29 @@ npm run start    # serve production build
 - `/` → `app/page.tsx` — renders the Monaco Nail Bar page directly (SSG + ISR, no redirect)
 
 **Data flow:**
-- `lib/api.ts → getSalon('monaco-nail-bar')` fetches
-  `NEXT_PUBLIC_API_BASE_URL/api/business-booking/business-info/?business_slug=:slug`.
-  The endpoint wraps the record as `{ results, success, status_code }`; `mapBusinessToSalon`
-  converts the `BusinessInfo` wire shape (`types/business.ts`) into the `Salon` view model.
-- **API wins, static fills gaps.** The endpoint owns contact, hours, gallery photos, banner
-  and booking link. It has *no* service menu, tagline, socials or stats — those stay in
-  `getStaticSalonData()`, which the mapper uses as its base layer. Any failure (unset base
-  URL, non-2xx, missing envelope, throw) logs and returns the static record whole.
-- Exception: `firstVisitOffer` comes solely from `active_banner`. A hidden/expired banner
-  means "no offer" — it does *not* fall back to the static promo string.
-- `getSalonWithGoogle` merges the live Google rating/reviewCount into `salon.stats`.
+- `lib/api.ts → getSalon()` loads the salon named by `SALON_SLUG` (`lib/site.ts`, from
+  `NEXT_PUBLIC_SALON_SLUG`, default `monaco-nail-bar`): `business-info` first, then
+  `categories-services` and the gift card catalog by its id. `mapBusinessToSalon` converts the wire
+  shapes (`types/business.ts`) into the `Salon` view model.
+- **There is no static salon data.** Everything about the salon comes from the API. A field the salon
+  left blank is hidden, never filled in from code.
+- When the API can't give the salon (no base URL, bad signature, unknown slug, down), `getSalon`
+  logs a `Salon API:` line with the status and returns null; pages throw and `app/error.tsx` shows a
+  Book button. The layout must keep rendering with a null salon. Services and gift cards are
+  optional: if only they fail, their sections are hidden.
+- `services` are the bookable service *categories*, one card each on the home page.
+- `getGoogleReviews()` is separate, and is still a fixed snapshot.
 - `getSalon` is wrapped in React `cache()` — it's called from `generateMetadata`, `RootLayout`,
   and `page.tsx` on every render.
 - **Website content (`website_settings`) is API-owned.** Staff edit it in the partners app;
   `mapWebsite` turns it into `salon.website` (hero copy, slides, Markdown about, SEO,
-  `google_maps_url`, `show_*` section toggles). Once published, the `*_url` socials replace the
-  static ones — a null URL hides that icon. `website_settings: null` means "not published":
+  `google_maps_url`, `show_*` section toggles). The `*_url` socials come
+  from here — a null URL hides that icon. `website_settings: null` means "not published":
   `salon.website` is `undefined` and the page renders the default template (no hero, all
-  sections on, static socials). Never treat null as an error.
+  sections on, no social links). Never treat null as an error.
 - Slides arrive pre-filtered (active, in schedule) and sorted — never filter by date client-side.
-  Because they expire on their own, `page.tsx` uses `revalidate = 300` and the business-info
-  fetch uses `next: { revalidate: 300 }`. The gift card fetch stays at 3600.
+  Because they expire on their own, pages are `force-dynamic` and the business-info and services
+  fetches are `no-store`. Gift cards are cached for 3600 seconds.
 - `about_body` and `policies_body` are untrusted Markdown: render them only through
   `SafeMarkdown` (`react-markdown` with `skipHtml` + `rehype-sanitize`). `AboutSection` and
   `PoliciesSection` (`#policies`, plus a footer link) are hidden when their body is empty.
@@ -54,6 +55,9 @@ npm run start    # serve production build
 - `website_url` drives canonical and `og:url`. When published with a null `website_url`, both
   are omitted; when unpublished, the hardcoded `SITE_URL` stays.
 - `contact.instagram/facebook/tiktok` are full URLs, not handles.
+- **Menu pictures (`menus`) are API-owned**, uploaded in the partners app under Business → Menu
+  pictures. `/menu` shows them with `MenuViewer`. With no menus every Menu link is
+  hidden and `/menu` says to call or book. `/menu/services` and `/menu/drinks` redirect to `/menu`.
 
 **SEO + Schema:**
 - `app/layout.tsx` — exports `generateMetadata` (OG, Twitter, canonical) and injects a `<script type="application/ld+json">` `BeautySalon` schema.
@@ -78,7 +82,7 @@ FloatingBookButton   ← fixed mobile-only CTAv
 ```
 
 **Types:**
-- `types/salon.ts` — view model consumed by components: `Salon`, `SalonService`, `SalonPhoto`, `SalonHours`, `SalonContact`, `SalonGoogleReviews`
+- `types/salon.ts` — view model consumed by components: `Salon`, `SalonServiceCategory`, `SalonPhoto`, `SalonHours`, `SalonContact`, `SalonGoogleReviews`
 - `types/business.ts` — API wire shape: `BusinessInfo`, `OperatingHour`, `BusinessOnlineBooking`, `BusinessBanner`, `BusinessInfoResponse`
 - `types/gallery.ts` — `BusinessGalleryImage` · `types/payment.ts` — `CurrencyType`
 
@@ -98,18 +102,12 @@ Components only ever see `Salon`. Keep API field names out of `components/`.
 
 **Fonts:** Cormorant Garamond (`font-serif`, headings) + DM Sans (`font-sans`, body) via `next/font/google` CSS variables.
 
-## Static data status
+## What is still written in code
 
-`getStaticSalonData()` is no longer a placeholder — it's the offline fallback *and* the
-source of truth for fields the API doesn't serve. Note which parts are still curated:
-
-- **Real, API-backed at runtime:** contact, hours, gallery photos, hero image, booking URL.
-  The static copies of these are only a safety net and may drift (e.g. the static postal code
-  is stale — the API is authoritative).
-- **Curated, edit here:** `services` (name/description/price/image), `tagline`, `stats`,
-  `bookingWidgetId`, and the `instagram`/`facebook`/`tiktok` URLs (used only while the website is
-  unpublished). The service images are still stock pinimg/etsy URLs.
-- `show_team` is mapped to `website.sections.team`, but there is no team section yet.
+Not salon data, so not in the API: `SITE_URL` and `SITE_NAME` (`lib/site.ts`), SEO keywords, map
+coordinates and amenities (`app/layout.tsx`), the marketing copy in `WhyChooseUs`, `TrustStrip` and
+`BookingCTA`, and the Google reviews snapshot (`lib/google-reviews.ts`). `show_team` is mapped to
+`website.sections.team`, but there is no team section yet.
 
 ## Environment
 

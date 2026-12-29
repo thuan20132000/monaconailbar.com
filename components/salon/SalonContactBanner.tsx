@@ -69,24 +69,30 @@ export default function SalonContactBanner({ contact, bookingUrl }: Props) {
         {/* Left — phone on mobile, email + phone on desktop */}
         <div className="flex items-center gap-6">
           {/* Email — desktop only */}
-          <a
-            href={`mailto:${contact.email}`}
-            className="hidden md:flex items-center gap-2 text-white/70 hover:text-white transition-colors duration-200"
-          >
-            <MailIcon />
-            <span className="text-[11px] tracking-wide">{contact.email}</span>
-          </a>
+          {contact.email && (
+            <a
+              href={`mailto:${contact.email}`}
+              className="hidden md:flex items-center gap-2 text-white/70 hover:text-white transition-colors duration-200"
+            >
+              <MailIcon />
+              <span className="text-[11px] tracking-wide">{contact.email}</span>
+            </a>
+          )}
 
-          <span className="hidden md:inline text-white/15 select-none">◆</span>
+          {contact.email && contact.phone && (
+            <span className="hidden md:inline text-white/15 select-none">◆</span>
+          )}
 
           {/* Phone — always visible */}
-          <a
-            href={`tel:${contact.phone.replace(/\D/g, '')}`}
-            className="flex items-center gap-2 text-white/70 hover:text-white transition-colors duration-200"
-          >
-            <PhoneIcon />
-            <span className="text-[11px] tracking-wide">{contact.phone}</span>
-          </a>
+          {contact.phone && (
+            <a
+              href={`tel:${contact.phone.replace(/\D/g, '')}`}
+              className="flex items-center gap-2 text-white/70 hover:text-white transition-colors duration-200"
+            >
+              <PhoneIcon />
+              <span className="text-[11px] tracking-wide">{contact.phone}</span>
+            </a>
+          )}
         </div>
 
         {/* Right — socials (desktop only) + Book Now (always) */}

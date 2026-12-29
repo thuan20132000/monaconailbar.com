@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
-import { getSalonWithGoogle } from '@/lib/api'
+import { clip, getSalon } from '@/lib/api'
+import { getGoogleReviews } from '@/lib/google-reviews'
+import { SITE_NAME, SITE_URL } from '@/lib/site'
+import type { Salon, SalonGoogleReviews } from '@/types/salon'
 import FallingLeaves from '@/components/salon/FallingLeaves'
 import Snowfall from '@/components/salon/Snowfall'
 import './globals.css'
@@ -20,14 +23,13 @@ const dmSans = DM_Sans({
   display: 'swap',
 })
 
-const SITE_URL = 'https://monaconailbar.com'
-
 // Theme is applied on <html> here. Render per request so a partners-app
 // change is not stuck behind the ISR cache.
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { salon } = await getSalonWithGoogle('monaco-nail-bar')
+  const salon = await getSalon()
+  if (!salon) return { metadataBase: new URL(SITE_URL), title: SITE_NAME }
   const { name, contact, heroImage, website } = salon
   const city = contact.address.city
   const province = contact.address.province
@@ -37,18 +39,10 @@ export async function generateMetadata(): Promise<Metadata> {
     : `${name} | Luxury Nail Salon & Spa in ${city}, ${province}`
   const description = website
     ? website.seo.description
-    : `${name} — ${city}'s top-rated luxury nail salon. Expert BIAB, Gel, Acrylic Extensions & Nail Art paired with a signature Cocktail & Mocktail experience. Book online instantly. E2 – 31 Commerce Park Dr, ${city}, ${province}.`
+    : clip(salon.description || `Book your next visit to ${name} in ${city}, ${province} online.`, 160)
 
-  // Published sites supply their own image; its size and type are unknown.
-  const ogImage = website
-    ? { url: website.seo.image ?? heroImage, alt: website.slides[0]?.alt ?? name }
-    : {
-        url: heroImage,
-        width: 1200,
-        height: 630,
-        alt: `${name} — luxury nail salon & spa in ${city}, ${province}`,
-        type: 'image/jpeg' as const,
-      }
+  const imageUrl = website?.seo.image ?? heroImage
+  const images = imageUrl ? [{ url: imageUrl, alt: website?.slides[0]?.alt ?? name }] : undefined
 
   const keywords = [
     // Primary local intent
@@ -119,14 +113,14 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: name,
       locale: 'en_CA',
       type: 'website',
-      images: [ogImage],
+      images,
     },
 
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [ogImage],
+      images,
     },
 
     alternates: canonicalUrl ? { canonical: canonicalUrl } : undefined,
@@ -151,45 +145,18 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { salon } = await getSalonWithGoogle('monaco-nail-bar')
+/** Structured data for search engines. */
+function buildJsonLd(salon: Salon, google: SalonGoogleReviews | null) {
   const { name, contact, hours, heroImage, website } = salon
 
-  // Parse "9:30 AM – 7:30 PM" → { opens: "09:30", closes: "19:30" }
-  function parseHours(raw: string): { opens: string; closes: string } | null {
-    const match = raw.match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i)
-    if (!match) return null
-    const to24 = (h: string, m: string, period: string) => {
-      let hour = parseInt(h, 10)
-      if (period.toUpperCase() === 'PM' && hour !== 12) hour += 12
-      if (period.toUpperCase() === 'AM' && hour === 12) hour = 0
-      return `${String(hour).padStart(2, '0')}:${m}`
-    }
-    return {
-      opens:  to24(match[1], match[2], match[3]),
-      closes: to24(match[4], match[5], match[6]),
-    }
-  }
-
-  const DAY_ABBR: Record<string, string> = {
-    Monday: 'Monday', Tuesday: 'Tuesday', Wednesday: 'Wednesday',
-    Thursday: 'Thursday', Friday: 'Friday', Saturday: 'Saturday', Sunday: 'Sunday',
-  }
-
   const openingHoursSpecification = hours
-    .filter(h => !h.closed)
-    .flatMap(h => {
-      // API rows carry 24h times already; static rows still need parsing.
-      const parsed =
-        h.opens && h.closes ? { opens: h.opens, closes: h.closes } : parseHours(h.hours)
-      if (!parsed || !DAY_ABBR[h.day]) return []
-      return [{
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: `https://schema.org/${DAY_ABBR[h.day]}`,
-        opens: parsed.opens,
-        closes: parsed.closes,
-      }]
-    })
+    .filter(h => h.opens && h.closes)
+    .map(h => ({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: `https://schema.org/${h.day}`,
+      opens: h.opens,
+      closes: h.closes,
+    }))
 
   const sameAs = [
     contact.facebook ?? null,
@@ -198,14 +165,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     contact.googleReviewUrl ?? null,
   ].filter(Boolean)
 
-  const jsonLd = {
+  return {
     '@context': 'https://schema.org',
     '@type': 'BeautySalon',
     name,
-    description: salon.description,
+    description: salon.description || undefined,
     url: website?.url ?? SITE_URL,
-    telephone: contact.phone,
-    email: contact.email,
+    telephone: contact.phone || undefined,
+    email: contact.email || undefined,
     image: website?.seo.image ?? heroImage,
     priceRange: '$$',
     currenciesAccepted: 'CAD',
@@ -224,13 +191,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       longitude: -79.6901,
     },
     openingHoursSpecification,
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: salon.stats?.rating ?? 4.9,
-      reviewCount: salon.stats?.reviewCount ?? salon.stats?.clients ?? 400,
-      bestRating: 5,
-      worstRating: 1,
-    },
+    aggregateRating: google
+      ? {
+          '@type': 'AggregateRating',
+          ratingValue: google.rating,
+          reviewCount: google.reviewCount,
+          bestRating: 5,
+          worstRating: 1,
+        }
+      : undefined,
     amenityFeature: [
       { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
       { '@type': 'LocationFeatureSpecification', name: 'Online Booking', value: true },
@@ -258,16 +227,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       },
     },
   }
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Without a salon the page itself fails and app/error.tsx shows inside this layout.
+  const [salon, google] = await Promise.all([getSalon(), getGoogleReviews()])
+  const theme = salon?.theme ?? 'default'
 
   return (
-    <html lang="en" data-theme={salon.theme} className={`${cormorant.variable} ${dmSans.variable}`}>
+    <html lang="en" data-theme={theme} className={`${cormorant.variable} ${dmSans.variable}`}>
       <body>
-        <FallingLeaves theme={salon.theme} />
-        <Snowfall theme={salon.theme} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <FallingLeaves theme={theme} />
+        <Snowfall theme={theme} />
+        {salon && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(salon, google)) }}
+          />
+        )}
         {children}
       </body>
     </html>
