@@ -58,6 +58,8 @@ npm run start    # serve production build
 - `website_url` drives canonical and `og:url`. When published with a null `website_url`, both
   are omitted; when unpublished, the hardcoded `SITE_URL` stays.
 - `contact.instagram/facebook/tiktok` are full URLs, not handles.
+- The Text button (`FloatingActionBar`) uses `contact.smsNumber`, the salon's Twilio number, so messages
+  reach the partners app's SMS inbox. Never text `contact.phone`: it may be a landline.
 - **Menu pictures (`menus`) are API-owned**, uploaded in the partners app under Business → Menu
   pictures. `/menu` shows them with `MenuViewer`. With no menus every Menu link is
   hidden and `/menu` says to call or book. `/menu/services` and `/menu/drinks` redirect to `/menu`.

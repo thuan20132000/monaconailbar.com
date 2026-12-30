@@ -33,6 +33,8 @@ export interface SalonAddress {
 /** Text is '' when the salon hasn't set it. */
 export interface SalonContact {
   phone: string
+  /** "+12365550100". Absent when the salon has no SMS inbox; `phone` may be a landline. */
+  smsNumber?: string
   email: string
   address: SalonAddress
   /** Full profile URLs. */
