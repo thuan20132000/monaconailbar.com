@@ -1,5 +1,4 @@
 import { getSalon } from '@/lib/api'
-import { getGoogleReviews } from '@/lib/google-reviews'
 import SalonContactBanner from '@/components/salon/SalonContactBanner'
 import Navigation from '@/components/salon/Navigation'
 import HeroSection from '@/components/salon/HeroSection'
@@ -19,15 +18,15 @@ import { HolidayNotes, HolidayOffer } from '@/components/salon/ChristmasExtras'
 
 export const dynamic = 'force-dynamic'
 export default async function Home() {
-  const [salon, google] = await Promise.all([getSalon(), getGoogleReviews()])
+  const salon = await getSalon()
   if (!salon) throw new Error('The salon could not be loaded. See the "Salon API" log line above.')
-  const { website } = salon
+  const { website, googleReviews } = salon
 
   // Unpublished (website === undefined) means every section shows, as before.
   const show = {
     services: (website?.sections.services ?? true) && salon.services.length > 0,
     gallery: (website?.sections.gallery ?? true) && salon.photos.length > 0,
-    reviews: (website?.sections.reviews ?? true) && Boolean(google),
+    reviews: (website?.sections.reviews ?? true) && Boolean(googleReviews),
     hours: (website?.sections.hours ?? true) && salon.hours.length > 0,
   }
   const hiddenHrefs = [
@@ -89,7 +88,13 @@ export default async function Home() {
         {website?.about && <AboutSection title={website.about.title} body={website.about.body} />}
         <WhyChooseUs />
         {show.gallery && <Gallery photos={salon.photos} salonName={salon.name} />}
-        {show.reviews && google && <ReviewsSection google={google} />}
+        {show.reviews && googleReviews && (
+          <ReviewsSection
+            google={googleReviews}
+            mapsUrl={website?.googleMapsUrl}
+            writeReviewUrl={salon.contact.googleReviewUrl}
+          />
+        )}
         {website?.policies && (
           <PoliciesSection title={website.policies.title} body={website.policies.body} />
         )}

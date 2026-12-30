@@ -37,7 +37,7 @@ Create a `.env.local` file in the project root:
 NEXT_PUBLIC_API_BASE_URL=https://api.bookngon.com
 ```
 
-Google reviews are served from a static snapshot in `lib/google-reviews.ts` (no Places API calls).
+Google reviews come from the Bookngon API once the salon connects Google in the partners app (no Places API calls).
 
 For **AWS Amplify**, set `NEXT_PUBLIC_API_BASE_URL` in **App settings → Environment variables**. `amplify.yml` writes it into `.env.production` at build time — do not commit secrets into the repo.
 

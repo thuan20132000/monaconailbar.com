@@ -26,16 +26,19 @@ npm run start    # serve production build
 **Data flow:**
 - `lib/api.ts → getSalon()` loads the salon named by `SALON_SLUG` (`lib/site.ts`, from
   `NEXT_PUBLIC_SALON_SLUG`, default `monaco-nail-bar`): `business-info` first, then
-  `categories-services` and the gift card catalog by its id. `mapBusinessToSalon` converts the wire
+  `categories-services`, `google-reviews` and the gift card catalog by its id. `mapBusinessToSalon` converts the wire
   shapes (`types/business.ts`) into the `Salon` view model.
 - **There is no static salon data.** Everything about the salon comes from the API. A field the salon
   left blank is hidden, never filled in from code.
 - When the API can't give the salon (no base URL, bad signature, unknown slug, down), `getSalon`
   logs a `Salon API:` line with the status and returns null; pages throw and `app/error.tsx` shows a
-  Book button. The layout must keep rendering with a null salon. Services and gift cards are
-  optional: if only they fail, their sections are hidden.
+  Book button. The layout must keep rendering with a null salon. Services, reviews
+  and gift cards are optional: if only they fail, their sections are hidden.
 - `services` are the bookable service *categories*, one card each on the home page.
-- `getGoogleReviews()` is separate, and is still a fixed snapshot.
+- **Google reviews are API-owned**, synced by the backend once the salon connects Google in the
+  partners app. `salon.googleReviews` holds the newest 4 and 5 star reviews, while `overall` covers
+  every rating, so never label the list "latest reviews". It is undefined when there are none.
+  Never call Google from here, and keep `aggregateRating` out of the JSON-LD (Google's rules).
 - `getSalon` is wrapped in React `cache()` — it's called from `generateMetadata`, `RootLayout`,
   and `page.tsx` on every render.
 - **Website content (`website_settings`) is API-owned.** Staff edit it in the partners app;
@@ -45,8 +48,8 @@ npm run start    # serve production build
   `salon.website` is `undefined` and the page renders the default template (no hero, all
   sections on, no social links). Never treat null as an error.
 - Slides arrive pre-filtered (active, in schedule) and sorted — never filter by date client-side.
-  Because they expire on their own, pages are `force-dynamic` and the business-info and services
-  fetches are `no-store`. Gift cards are cached for 3600 seconds.
+  Because they expire on their own, pages are `force-dynamic` and the business-info, services
+  and reviews fetches are `no-store`. Gift cards are cached for 3600 seconds.
 - `about_body` and `policies_body` are untrusted Markdown: render them only through
   `SafeMarkdown` (`react-markdown` with `skipHtml` + `rehype-sanitize`). `AboutSection` and
   `PoliciesSection` (`#policies`, plus a footer link) are hidden when their body is empty.
@@ -105,11 +108,11 @@ Components only ever see `Salon`. Keep API field names out of `components/`.
 ## What is still written in code
 
 Not salon data, so not in the API: `SITE_URL` and `SITE_NAME` (`lib/site.ts`), SEO keywords, map
-coordinates and amenities (`app/layout.tsx`), the marketing copy in `WhyChooseUs`, `TrustStrip` and
-`BookingCTA`, and the Google reviews snapshot (`lib/google-reviews.ts`). `show_team` is mapped to
+coordinates and amenities (`app/layout.tsx`), and the marketing copy in `WhyChooseUs`, `TrustStrip`
+and `BookingCTA`. `show_team` is mapped to
 `website.sections.team`, but there is no team section yet.
 
 ## Environment
 
 Copy `.env.example` → `.env`. Never commit real keys — `.env` is gitignored.
-`getGoogleReviews()` returns a static snapshot (no Places API) to avoid billing and abuse.
+No Google key is needed.

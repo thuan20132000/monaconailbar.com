@@ -3,6 +3,7 @@ import { cache } from 'react'
 import type {
   Salon,
   SalonGiftCardTheme,
+  SalonGoogleReviews,
   SalonHours,
   SalonMenu,
   SalonPhoto,
@@ -12,6 +13,7 @@ import type {
 import type {
   BusinessBanner,
   BusinessInfo,
+  PublicGoogleReviews,
   PublicMenu,
   PublicWebsiteSettings,
   ServiceCategory,
@@ -35,15 +37,22 @@ export const getSalon = cache(async (): Promise<Salon | null> => {
   )
   if (!info) return null
 
-  const [categories, giftCards] = await Promise.all([
+  const [categories, reviews, giftCards] = await Promise.all([
     fetchApi<ServiceCategory[]>(
       `/api/business-booking/categories-services/?business_id=${info.id}`,
+      { cache: 'no-store' }
+    ),
+    fetchApi<PublicGoogleReviews>(
+      `/api/business-booking/google-reviews/?business_id=${info.id}`,
       { cache: 'no-store' }
     ),
     getGiftCardThemes(info.id),
   ])
 
-  const salon = mapBusinessToSalon(info, categories ?? [])
+  const salon = {
+    ...mapBusinessToSalon(info, categories ?? []),
+    googleReviews: reviews ? mapGoogleReviews(reviews) : undefined,
+  }
   if (!giftCards?.length) return salon
   return { ...salon, giftCards, giftCardUrl: giftCardPageUrl(salon.bookingUrl, salon.slug) }
 })
@@ -159,6 +168,24 @@ function mapMenu(menu: PublicMenu): SalonMenu {
       url: page.image,
       width: page.width ?? 900,
       height: page.height ?? 1200,
+    })),
+  }
+}
+
+function mapGoogleReviews(api: PublicGoogleReviews): SalonGoogleReviews | undefined {
+  if (api.reviews.length === 0) return undefined
+  return {
+    overall:
+      api.average_rating !== null && api.total_review_count !== null
+        ? { rating: api.average_rating, reviewCount: api.total_review_count }
+        : undefined,
+    reviews: api.reviews.map(review => ({
+      id: review.id,
+      authorName: review.author_name || 'Google user',
+      authorPhotoUrl: review.author_photo_url || undefined,
+      rating: review.rating,
+      text: review.text,
+      relativeTime: review.created_at ? timeAgo(review.created_at) : undefined,
     })),
   }
 }
@@ -315,6 +342,16 @@ function formatTime(raw: string): string {
   const period = hour >= 12 ? 'PM' : 'AM'
   hour = hour % 12 || 12
   return `${hour}:${(mStr ?? '00').padStart(2, '0')} ${period}`
+}
+
+/** "2026-10-28T15:00:00Z" → "2 months ago" */
+function timeAgo(iso: string): string {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000))
+  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+  if (days < 7) return format.format(-days, 'day')
+  if (days < 30) return format.format(-Math.floor(days / 7), 'week')
+  if (days < 365) return format.format(-Math.floor(days / 30), 'month')
+  return format.format(-Math.floor(days / 365), 'year')
 }
 
 /** "09:00:00" → "09:00" */
