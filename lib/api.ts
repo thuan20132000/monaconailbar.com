@@ -125,6 +125,7 @@ function mapBusinessToSalon(api: BusinessInfo, categories: ServiceCategory[]): S
       facebook: settings?.facebook_url ?? undefined,
       tiktok: settings?.tiktok_url ?? undefined,
       phone: formatPhone(api.phone_number),
+      smsNumber: api.twilio_phone_number?.replace(/[^\d+]/g, '') || undefined,
       email: api.email?.trim() ?? '',
       address: {
         street: api.address?.split(',')[0].trim() ?? '',

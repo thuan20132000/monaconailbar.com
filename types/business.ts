@@ -140,6 +140,8 @@ export interface BusinessInfo {
   id: string
   name: string
   phone_number: string | null
+  /** The salon's texting number: messages land in the partners app's SMS inbox. */
+  twilio_phone_number?: string | null
   email: string | null
   website: string | null
   address: string | null

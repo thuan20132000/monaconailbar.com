@@ -106,6 +106,7 @@ export default async function Home() {
       <FloatingActionBar
         bookingUrl={salon.bookingUrl}
         phone={salon.contact.phone}
+        smsNumber={salon.contact.smsNumber}
         hasMenu={salon.menus.length > 0}
       />
     </div>
