@@ -43,19 +43,20 @@ export interface SalonContact {
 }
 
 export interface SalonReview {
+  id: number
   authorName: string
   authorPhotoUrl?: string
   rating: number
   text: string
-  relativeTime: string
-  authorUri?: string
+  /** "2 months ago" */
+  relativeTime?: string
 }
 
 export interface SalonGoogleReviews {
-  rating: number
-  reviewCount: number
+  /** Google's average and total, across every rating. */
+  overall?: { rating: number; reviewCount: number }
+  /** Only 4 and 5 star reviews, newest first. Never empty. */
   reviews: SalonReview[]
-  mapsUri: string
 }
 
 export interface SalonGiftCardDesign {
@@ -126,6 +127,8 @@ export interface Salon {
   services: SalonServiceCategory[]
   photos: SalonPhoto[]
   menus: SalonMenu[]
+  /** Absent when the salon has not connected Google or has no reviews to show. */
+  googleReviews?: SalonGoogleReviews
   heroImage?: string
   bookingUrl: string
   firstVisitOffer?: string

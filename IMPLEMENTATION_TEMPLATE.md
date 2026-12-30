@@ -34,7 +34,6 @@ Fill every field before coding. Salon details come from the API, so check they a
 - Local SEO keywords (8–15, include "{service} {city}"):
 - Menu page: yes/no. The salon uploads its menu photos in the partners app (Business → Menu pictures); no image files in this repo.
 - Seasonal campaign copy: none, unless this brief explicitly asks for winter/holiday extras.
-- Google review snapshot: rating, review count, 3–6 reviews (author, rating, text, relative time). If none are provided, hide the reviews section.
 
 ## Stack
 
@@ -90,7 +89,7 @@ Rules that must stay true:
 
 Gift cards: `GET /api/gift-card-catalog/?business_id={id}` with `revalidate: 3600`. HTTP 404 or an empty catalog hides the section. Purchase URL is `{bookingOrigin}/{slug}/gifts`.
 
-Google reviews: `lib/google-reviews.ts` is a static snapshot. Do not call the Places API. Return null when there are no real reviews to show.
+Google reviews: `GET /api/business-booking/google-reviews/?business_id={id}` with `no-store`. The salon connects Google in the partners app. The list holds only 4 and 5 star reviews, so label it that way; the average and total cover every rating. An empty list hides the section. Do not call the Places API.
 
 Components receive the `Salon` view model only. Keep wire types in `types/business.ts`, `types/gallery.ts`, `types/gift-card.ts`, and `types/payment.ts`.
 
@@ -130,7 +129,7 @@ If this business needs its own brand colors, add them as the `default` theme or 
 8. About, only when published Markdown exists.
 9. Why choose us.
 10. Gallery, if `show_gallery`.
-11. Reviews, if `show_reviews` and the snapshot exists.
+11. Reviews, if `show_reviews` and the API returned reviews.
 12. Policies, only when published Markdown exists.
 13. Hours and contact. Hours panel follows `show_hours`. Contact stays.
 14. Footer and a fixed mobile action bar (call and book).
@@ -158,14 +157,13 @@ Published title and description come from `website.seo` (`seo_title` clipped to 
 
 Also set Open Graph, Twitter `summary_large_image`, robots index/follow, local `business:contact_data:*` tags, keywords from the brief, and the canonical rules above.
 
-JSON-LD includes name, description, url, telephone, email, image, price range, currency, address, opening hours, aggregate rating from Google reviews, `sameAs` from socials and the Google review URL, `hasMap`, and a `ReserveAction` pointing at `bookingUrl`. Use API `opens` and `closes`. Put real coordinates in `geo`, or leave `geo` out.
+JSON-LD includes name, description, url, telephone, email, image, price range, currency, address, opening hours, `sameAs` from socials and the Google review URL, `hasMap`, and a `ReserveAction` pointing at `bookingUrl`. Use API `opens` and `closes`. Put real coordinates in `geo`, or leave `geo` out.
 
 ## Copy that is hardcoded and must be rewritten
 
 These strings do not come from the API. Search the new repo for the old business name, city, domain, and slug before you finish.
 
 - `SITE_URL`, `SITE_NAME` and the default `SALON_SLUG` in `lib/site.ts`
-- `lib/google-reviews.ts`
 - `app/layout.tsx` keywords, `SITE_URL`, schema amenities, and coordinates
 - `app/sitemap.ts`, `app/robots.ts`
 - `components/salon/WhyChooseUs.tsx`

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
 import { clip, getSalon } from '@/lib/api'
-import { getGoogleReviews } from '@/lib/google-reviews'
 import { SITE_NAME, SITE_URL } from '@/lib/site'
-import type { Salon, SalonGoogleReviews } from '@/types/salon'
+import type { Salon } from '@/types/salon'
 import FallingLeaves from '@/components/salon/FallingLeaves'
 import Snowfall from '@/components/salon/Snowfall'
 import './globals.css'
@@ -145,8 +144,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-/** Structured data for search engines. */
-function buildJsonLd(salon: Salon, google: SalonGoogleReviews | null) {
+/**
+ * Structured data for search engines. No aggregateRating: Google does not allow a business
+ * to mark up its own reviews, or ratings taken from another site.
+ */
+function buildJsonLd(salon: Salon) {
   const { name, contact, hours, heroImage, website } = salon
 
   const openingHoursSpecification = hours
@@ -191,15 +193,6 @@ function buildJsonLd(salon: Salon, google: SalonGoogleReviews | null) {
       longitude: -79.6901,
     },
     openingHoursSpecification,
-    aggregateRating: google
-      ? {
-          '@type': 'AggregateRating',
-          ratingValue: google.rating,
-          reviewCount: google.reviewCount,
-          bestRating: 5,
-          worstRating: 1,
-        }
-      : undefined,
     amenityFeature: [
       { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
       { '@type': 'LocationFeatureSpecification', name: 'Online Booking', value: true },
@@ -231,7 +224,7 @@ function buildJsonLd(salon: Salon, google: SalonGoogleReviews | null) {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Without a salon the page itself fails and app/error.tsx shows inside this layout.
-  const [salon, google] = await Promise.all([getSalon(), getGoogleReviews()])
+  const salon = await getSalon()
   const theme = salon?.theme ?? 'default'
 
   return (
@@ -242,7 +235,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {salon && (
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(salon, google)) }}
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(salon)) }}
           />
         )}
         {children}

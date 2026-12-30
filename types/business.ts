@@ -163,6 +163,23 @@ export interface BusinessInfo {
   menus?: PublicMenu[]
 }
 
+/**
+ * GET /api/business-booking/google-reviews/ — the newest 4 and 5 star reviews with text.
+ * The average and total cover every rating. Null and [] when there is nothing to show.
+ */
+export interface PublicGoogleReviews {
+  average_rating: number | null
+  total_review_count: number | null
+  reviews: {
+    id: number
+    author_name: string // '' when anonymous
+    author_photo_url: string
+    rating: number
+    text: string
+    created_at: string | null
+  }[]
+}
+
 /** GET /api/business-booking/categories-services/ — active and bookable online, in order. */
 export interface ServiceCategory {
   id: number

@@ -4,6 +4,10 @@ import type { SalonGoogleReviews } from '@/types/salon'
 
 interface Props {
   google: SalonGoogleReviews
+  /** The salon on Google Maps. */
+  mapsUrl?: string
+  /** Opens Google's "write a review" form. */
+  writeReviewUrl?: string
 }
 
 function Stars({ rating }: { rating: number }) {
@@ -19,10 +23,9 @@ function Stars({ rating }: { rating: number }) {
   )
 }
 
-export default function ReviewsSection({ google }: Props) {
-  const { rating, reviewCount, reviews, mapsUri } = google
-
-  if (reviews.length === 0) return null
+export default function ReviewsSection({ google, mapsUrl, writeReviewUrl }: Props) {
+  const { overall, reviews } = google
+  const headerLink = mapsUrl ?? writeReviewUrl
 
   return (
     <section id="reviews" className="bg-cream py-16 md:py-24">
@@ -35,31 +38,38 @@ export default function ReviewsSection({ google }: Props) {
             <h2 className="font-serif text-3xl sm:text-4xl font-light text-charcoal">
               What Clients Say
             </h2>
-            <p className="mt-2 text-sm text-charcoal/45">Latest Google reviews</p>
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-charcoal">
-              <span className="font-serif text-4xl font-medium tabular-nums">{rating.toFixed(1)}</span>
-              <Stars rating={rating} />
-              <span className="text-sm text-charcoal/50">
-                based on {reviewCount.toLocaleString()} review{reviewCount === 1 ? '' : 's'}
-              </span>
-            </div>
+            <p className="mt-2 text-sm text-charcoal/45">Recent 4 and 5 star reviews</p>
+            {overall && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-charcoal">
+                <span className="font-serif text-4xl font-medium tabular-nums">
+                  {overall.rating.toFixed(1)}
+                </span>
+                <Stars rating={overall.rating} />
+                <span className="text-sm text-charcoal/50">
+                  based on {overall.reviewCount.toLocaleString()} review
+                  {overall.reviewCount === 1 ? '' : 's'}
+                </span>
+              </div>
+            )}
           </div>
 
-          <Link
-            href={mapsUri}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-medium text-mauve hover:text-mauve-dark transition-colors"
-          >
-            View on Google
-            <span aria-hidden>→</span>
-          </Link>
+          {headerLink && (
+            <Link
+              href={headerLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-sm font-medium text-mauve hover:text-mauve-dark transition-colors"
+            >
+              {mapsUrl ? 'View on Google' : 'Review us on Google'}
+              <span aria-hidden>→</span>
+            </Link>
+          )}
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
-          {reviews.map((review, i) => (
+          {reviews.map(review => (
             <article
-              key={`${review.authorName}-${i}`}
+              key={review.id}
               className="bg-cream-50 border border-blush/15 p-6 flex flex-col gap-4"
             >
               <div className="flex items-center gap-3">
@@ -78,18 +88,7 @@ export default function ReviewsSection({ google }: Props) {
                   </div>
                 )}
                 <div className="min-w-0">
-                  {review.authorUri ? (
-                    <a
-                      href={review.authorUri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-charcoal text-sm truncate block hover:text-mauve transition-colors"
-                    >
-                      {review.authorName}
-                    </a>
-                  ) : (
-                    <p className="font-medium text-charcoal text-sm truncate">{review.authorName}</p>
-                  )}
+                  <p className="font-medium text-charcoal text-sm truncate">{review.authorName}</p>
                   <div className="flex items-center gap-2 mt-0.5">
                     <Stars rating={review.rating} />
                     {review.relativeTime && (
@@ -99,20 +98,27 @@ export default function ReviewsSection({ google }: Props) {
                 </div>
               </div>
 
-              {review.text && (
-                <p className="text-sm text-charcoal/65 leading-relaxed line-clamp-5">
-                  {review.text}
-                </p>
-              )}
+              <p className="text-sm text-charcoal/65 leading-relaxed line-clamp-5">{review.text}</p>
             </article>
           ))}
         </div>
 
         <p className="mt-8 text-center text-[11px] text-charcoal/35 tracking-wide">
-          Reviews from Google ·{' '}
-          <Link href={mapsUri} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-charcoal/55">
-            See all reviews
-          </Link>
+          Reviews from Google
+          {mapsUrl && (
+            <>
+              {' '}
+              ·{' '}
+              <Link
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-charcoal/55"
+              >
+                See all reviews
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </section>
